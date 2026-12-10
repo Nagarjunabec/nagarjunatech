@@ -26,17 +26,21 @@ const ICONS = {
   list:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
   chev:'<polyline points="9 18 15 12 9 6"/>',
   panel:'<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/>',
+  calc:'<rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  clip:'<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><polyline points="9 14 11 16 15 12"/>',
   inbox:'<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>'
 };
 const ico = n => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[n] + '</svg>';
 
 /* the features (tabs) of a subject: the same list and rules the subject page uses */
 const FEATS = [['students','Students','users'],['syllabus','Syllabus','book'],['lessonplan','Lesson Plan','list'],['materials','Materials','file'],['videos','Video Lessons','play'],
-  ['marks','Theory Marks','table'],['notices','Notices','bell'],['labs','Lab Programs','flask'],['labsheet','Lab Marks','table']];
+  ['marks','Theory Marks','table'],['assign','Assignments','clip'],['exams','Exams','link'],['notices','Notices','bell'],['labs','Lab Programs','flask'],['labsheet','Lab Marks','table']];
 const FEAT_N = { students: 'students', materials: 'materials', notices: 'notices', labs: 'labs', videos: 'videos' };   // counts that subjects_list already returns
 /* A CR is a normal student that the admin appointed in the subject's Students tab. His / her ONE extra feature: "Add Students".
    MYCR = ids of the subjects this student is CR of (from the database call my_cr_subjects). */
 let MYCR = [];
+const isCrAny = () => ROLE == 'student' && MYCR.length > 0;
 const isCr = sid => ROLE == 'student' && MYCR.includes(sid);
 const featsFor = (kind, sid) => FEATS
   .filter(t => (t[0] != 'labs' && t[0] != 'labsheet') || kind == 'lab')
@@ -81,6 +85,7 @@ function buildShell(active) {
   $('#side').innerHTML =
     '<div class="brand"><img src="' + BASE + 'assets/logo-sm.webp" width="26" height="26" alt="" decoding="async"><div class="bt"><b>Nagarjuna</b><span>Tech Academy</span></div></div>' +
     '<nav class="menu" aria-label="Main">' + link(dash) +
+      '<a href="' + page('calculator') + '" class="it cal" data-tip="R24 · R26 Calculator">' + ico('calc') + '<span class="lb">R24 · R26 Calculator</span></a>' +
       '<div class="nd grp' + (gOpen ? ' open' : '') + '" id="gsub"><button type="button" class="it grpb" aria-expanded="' + gOpen + '" data-tip="Subjects">' + ico('layers') + '<span class="lb">Subjects</span>' + chev() + '</button>' +
         '<div class="pn"><div class="pi"><div id="sidesubs" class="subs"><div class="menu-sk"><div class="sk-s"></div><div class="sk-s"></div><div class="sk-s"></div></div></div></div></div></div>' +
       '</nav>' +
@@ -90,7 +95,7 @@ function buildShell(active) {
 
   const cur = [dash].concat(more).find(x => x.k == active);
   $('#top').innerHTML = '<button type="button" class="burger" id="burger" aria-label="Show or hide the menu" title="Show or hide the menu">' + ico('panel') + '</button>' +
-    '<div class="top-t" id="topt"></div>' +
+    '<div class="top-t" id="topt"></div><span class="rolechip">' + (ROLE == 'admin' ? 'Admin' : isCrAny() ? 'CR' : 'Student') + '</span>' +
     '<button type="button" class="bellb" aria-label="Refresh" title="Refresh" onclick="hardRefresh(this)">' + REFRESH_ICO + '</button>';
   setCrumb(active.startsWith('sub:') ? ['Subjects', active.slice(4)] : [cur ? cur.l : 'Nagarjuna Tech Academy']);
 

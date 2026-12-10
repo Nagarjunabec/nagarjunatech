@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#1a1f21">
+  <meta name="theme-color" content="#111111">
   <meta name="robots" content="noindex">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin>
-  <link rel="stylesheet" href="style.css?v=52">
-  <script src="config.js?v=52"></script>
+  <link rel="stylesheet" href="style.css?v=57">
+  <link rel="stylesheet" href="theme.css?v=57">
+  <script src="config.js?v=57"></script>
   <script>try{var l=document.createElement("link");l.rel="preconnect";l.href=SB_URL;l.crossOrigin="";document.head.appendChild(l)}catch(e){}</script>
   <title>Dashboard · Nagarjuna Tech Academy</title>
 </head>
@@ -26,8 +27,9 @@
 </div>
 <div id="modal" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin></script>
-<script src="app.js?v=52"></script>
-<script src="shell.js?v=52"></script>
+<script src="app.js?v=57"></script>
+<script src="public-info.js"></script>
+<script src="shell.js?v=57"></script>
 <script>
 /* ---- small calendar (dots = a notice / lab is dated that day) ---- */
 function calendar(el, events, show) {
@@ -77,21 +79,16 @@ function render(d, subs) {
     : card('', 'layers', subs.length, 'My subjects', '#subs') + card('', 'book', sum('materials'), 'Materials & marks', toSub('materials')) + (subs.some(s => s.kind == 'lab') ? card('g', 'flask', sum('labs'), 'Lab programs', toSub('labs')) : '') +
       card('', 'layers', sum('videos'), 'Video lessons', toSub('videos')) + card('y', 'bell', sum('notices'), 'Notices', toSub('notices'));
 
-  const quick = ROLE == 'admin' ? '<div class="qa">' + [['plus', 'Create Subject', 'Add a new subject', 'subjects'], ['users', 'Students', 'All students and logins', 'students'], ['mail', 'Email', 'Emails sent to students', 'email']].map(x =>
-    '<a class="qa-i" href="' + page(x[3]) + '">' + ico(x[0]) + '<span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></a>').join('') + '</div>' : '';
+  const tiles = (ROLE == 'admin' ? [['plus', 'Create Subject', 'Add a new subject', 'subjects'], ['users', 'Students', 'All students and logins', 'students'], ['mail', 'Email', 'Emails sent to students', 'email']] : []).concat([['calc', 'R24 · R26 Calculator', 'Internal marks calculator', 'calculator']]);
+  const quick = '<div class="qa">' + tiles.map(x => '<a class="qa-i" href="' + page(x[3]) + '">' + ico(x[0]) + '<span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></a>').join('') + '</div>';
+  const people = (typeof PUBLIC_PEOPLE !== 'undefined' && PUBLIC_PEOPLE || []).map(p => '<article class="pc"><span class="ph"><b aria-hidden="true">' + esc(initials(p.name)) + '</b>' + (p.photo ? '<img src="' + esc(p.photo) + '" alt="' + esc(p.name) + '" width="96" height="96" decoding="async" onerror="this.remove()">' : '') + '</span><div class="pt"><h3>' + esc(p.name) + '</h3><p>' + esc(p.role || '') + '</p></div></article>').join('');
   const today = new Date().toISOString().slice(0, 10);
-  const up = d.events.filter(e => String(e.date).slice(0, 10) >= today).slice(0, 8);
   const hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
 
   $('#main').innerHTML =
     '<div class="hero"><div><h2>' + hi + ', ' + esc(String(localStorage.ng_name || '').split(' ')[0] || 'there') + '</h2><p>' + esc(localStorage.ng_sub || '') + '</p></div><div id="clk" class="clock"></div></div>' +
     quick + '<div class="stats">' + cards + '</div>' +
-    '<div class="card dnotes"><div class="dn-h"><h3>Notices</h3>' + (ROLE == 'admin' ? '<a class="btn alt" href="' + page('students') + '">View all students</a>' : '') + '</div><div id="dnl"><p class="sm">Loading notices…</p></div></div>' +
-    '<div class="dgrid" style="margin-top:18px">' +
-      '<div class="card"><div id="cal"></div></div>' +
-      '<div class="stack-col"><div class="card"><h3 id="dayh">Today</h3><div id="dayl"></div></div>' +
-        '<div class="card"><h3>Coming up</h3>' + (up.map(e => evRow(e, true)).join('') || '<p class="sm">Nothing scheduled.</p>') + '</div></div>' +
-    '</div>' +
+    (people ? '<div class="card dpeople"><h3>Details</h3>' + people + '</div>' : '') +
     '<h3 id="subs" style="margin-top:26px">' + (ROLE == 'admin' ? 'All subjects' : 'My subjects') + '</h3>' +
     '<div class="grid">' + (subs.map(s =>
       '<a class="card click" href="' + subUrl(s.code) + '"><div class="sc-top"><span class="pill' + (s.kind == 'lab' ? ' ok' : '') + '">' + (s.kind == 'lab' ? 'Theory + Lab' : 'Theory only') + '</span><span class="sm">' + s.students + ' students</span></div>' +
@@ -100,11 +97,6 @@ function render(d, subs) {
       '<p class="sm">' + (ROLE == 'admin' ? 'No subjects yet.</p><p><a class="btn y" href="' + page('subjects') + '">Create subject</a>' : 'No subject has been assigned to you yet.') + '</p>') + '</div>';
 
   clock($('#clk'));
-  calendar($('#cal'), d.events, (k, list) => {
-    $('#dayh').textContent = k == today ? 'Today' : fmtDate(k);
-    $('#dayl').innerHTML = list.map(e => evRow(e)).join('') || '<p class="sm">Nothing on this date.</p>';
-  });
-  loadNotices(subs);
 }
 
 /* ---- notices of all my subjects (same database call the subject page uses: subject_content) ---- */

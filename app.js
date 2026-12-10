@@ -135,17 +135,17 @@ const richHtml = s => isHtml(s) ? cleanHtml(s) : esc(s || '').replace(/\n/g, '<b
 const htmlText = s => { const d = document.createElement('div'); d.innerHTML = cleanHtml(s); d.querySelectorAll('br').forEach(b => b.replaceWith('\n')); d.querySelectorAll('p,div,li,h3,h4').forEach(e => e.append('\n')); return d.textContent.replace(/\n{3,}/g, '\n\n').trim(); };
 
 /* the e-mail design (same look as the old template): `body` is safe html */
-function mailHtml(heading, subject, body, date) {
-  return '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f0f7f6;font-family:Arial,Helvetica,sans-serif;color:#302a29">' +
-  '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f0f7f6"><tr><td align="center" style="padding:30px 12px">' +
+function mailHtml(heading, subject, body, date, dear) {
+  return '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif;color:#302a29">' +
+  '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f4f4f4"><tr><td align="center" style="padding:30px 12px">' +
   '<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background:#fff;border-radius:14px;overflow:hidden">' +
-  '<tr><td style="background:#2d3539;padding:28px;text-align:center;border-bottom:5px solid #FF8A00"><div style="font-size:26px;font-weight:bold;color:#fff">' + esc(ORG_NAME) + '</div><p style="margin:8px 0 0;color:#d4e7e5;font-size:14px">Student Update</p></td></tr>' +
-  '<tr><td style="padding:26px 28px 6px"><table role="presentation" width="100%" style="background:#f5f9f9;border-radius:8px;border-left:4px solid #FF8A00"><tr><td style="padding:16px">' +
-  '<p style="margin:0 0 5px;font-size:12px;font-weight:bold;letter-spacing:1px;color:#15655d;text-transform:uppercase">' + esc(heading) + '</p><h2 style="margin:0;font-size:20px;line-height:1.4;color:#2d3539">' + esc(subject) + '</h2></td></tr></table></td></tr>' +
-  '<tr><td style="padding:18px 28px 6px"><p style="margin:0 0 14px;font-size:15px;color:#484140">Dear Students,</p>' +
+  '<tr><td style="background:#111111;padding:28px;text-align:center;border-bottom:5px solid #FFC400"><div style="font-size:26px;font-weight:bold;color:#fff">' + esc(ORG_NAME) + '</div><p style="margin:8px 0 0;color:#FFC400;font-size:14px">Student Update</p></td></tr>' +
+  '<tr><td style="padding:26px 28px 6px"><table role="presentation" width="100%" style="background:#FFF4C2;border-radius:8px;border-left:4px solid #FFC400"><tr><td style="padding:16px">' +
+  '<p style="margin:0 0 5px;font-size:12px;font-weight:bold;letter-spacing:1px;color:#1F4FD8;text-transform:uppercase">' + esc(heading) + '</p><h2 style="margin:0;font-size:20px;line-height:1.4;color:#111111">' + esc(subject) + '</h2></td></tr></table></td></tr>' +
+  '<tr><td style="padding:18px 28px 6px"><p style="margin:0 0 14px;font-size:15px;color:#484140">' + esc(dear || 'Dear Students,') + '</p>' +
   '<table role="presentation" width="100%" style="border:1px solid #ebe8e7;border-radius:8px"><tr><td style="padding:18px;font-size:14px;line-height:1.8;color:#484140;word-break:break-word">' + body + '</td></tr></table>' +
   '<p style="margin:14px 0 0;font-size:13px;color:#7c7573"><strong style="color:#484140">Date:</strong> ' + esc(date) + '</p></td></tr>' +
-  '<tr><td style="padding:20px 28px 24px"><p style="margin:0;font-size:14px;color:#5c5554">Best Regards,</p><p style="margin:6px 0 3px;font-size:16px;font-weight:bold;color:#2d3539">' + esc(ORG_NAME) + '</p>' +
+  '<tr><td style="padding:20px 28px 24px"><p style="margin:0;font-size:14px;color:#5c5554">Best Regards,</p><p style="margin:6px 0 3px;font-size:16px;font-weight:bold;color:#111111">' + esc(ORG_NAME) + '</p>' +
   '<p style="margin:0;font-size:13px;font-weight:bold;color:#7c7573">Developed By T Nagarjuna and Gaddam Venu</p></td></tr>' +
   '<tr><td style="background:#f9fbfb;border-top:1px solid #ebe8e7;padding:18px 28px;text-align:center"><p style="margin:0 0 6px;font-size:12px;color:#7c7573">Questions? Reply to this email: ' + esc(ADMIN_MAIL) + '</p>' +
   '<p style="margin:0;font-size:11px;color:#aba3a2">&copy; ' + esc(ORG_NAME) + ' &middot; You receive this e-mail because something new was posted in your subject.</p></td></tr>' +
@@ -195,6 +195,27 @@ async function mailPosted(sid, subject, message, heading, html, only, label) {  
     const m = await mail(rec, { subject, message, html, heading, kind: 'content', toLabel: only ? (label || 'Selected students') + ' (' + rec.length + ')' : 'All students of this subject (' + rec.length + ')' });
     return ' · emailed ' + m.sent + ' student(s)' + (m.failed.length ? ', ' + m.failed.length + ' failed' : '');
   } catch (e) { return ' · email failed: ' + e.message; }
+}
+
+/* e-mail the LOGIN ID + PASSWORD to each new student (admin only). One personal e-mail per student. list = [{ regno, name, email, pw }] */
+async function mailLogin(list, code) {
+  const today = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }), subj = 'Your login for ' + ORG_NAME;
+  let sent = 0, err = ''; const failed = [];
+  const td = 'padding:9px 12px;border:1px solid #111;font-size:15px';
+  for (const r of list) {
+    if (!/^\S+@\S+\.\S+$/.test(r.email || '')) { failed.push(r.regno); continue; }
+    const body = '<p style="margin:0 0 12px">You have been added to <b>' + esc(code) + '</b>. Use these details to sign in:</p>' +
+      '<table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 0 14px"><tr><td style="' + td + ';background:#FFF4C2">Reg No / Login ID</td><td style="' + td + '"><b>' + esc(r.regno) + '</b></td></tr>' +
+      '<tr><td style="' + td + ';background:#FFF4C2">Password</td><td style="' + td + '"><b>' + esc(r.pw) + '</b></td></tr></table>' +
+      '<p style="margin:0 0 12px"><a href="' + esc(HOME) + '" style="display:inline-block;background:#1F4FD8;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Open the login page</a></p>' +
+      '<p style="margin:0;color:#5c5554">Please change your password after you sign in (Profile). Do not share it with anybody.</p>';
+    try { await mailApi('send', { subject: subj, htmlContent: mailHtml('Your login', subj, body, today, 'Dear ' + r.name + ','),
+      textContent: 'Login ID: ' + r.regno + '\nPassword: ' + r.pw + '\nLogin page: ' + HOME + '\n\n' + ORG_NAME, to: [{ email: r.email, name: r.name }], bcc: [] }); sent++; }
+    catch (e) { failed.push(r.regno); if (!err) err = e.message || String(e); }
+    await new Promise(s => setTimeout(s, 250));
+  }
+  try { await T('email_log_add', { rw: [{ kind: 'login', to_email: code + ' – new students (' + list.length + ')', name: null, subject: subj, status: sent ? 'sent' : 'failed', error: failed.length ? failed.length + ' failed: ' + err : null, message: 'Login ID and password sent to new students (the password is not saved in this history).' }] }); } catch (e) {}
+  return { sent, failed, err };
 }
 
 /* refresh: forget the cached copy of the site (service worker + cache) and reload, so the newest version is loaded */

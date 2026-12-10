@@ -5,14 +5,15 @@
   <script>/* clean URL  /subject/DS-2026-2027/materials : make every relative file (style.css, app.js ...) resolve from the site root */
   (function () { var p = location.pathname, i = p.indexOf('/subject'); document.write('<base href="' + (i >= 0 ? p.slice(0, i + 1) : p.replace(/[^\/]*$/, '')) + '">'); })();</script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#1a1f21">
+  <meta name="theme-color" content="#111111">
   <meta name="robots" content="noindex">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin>
-  <link rel="stylesheet" href="style.css?v=52">
-  <script src="config.js?v=52"></script>
+  <link rel="stylesheet" href="style.css?v=57">
+  <link rel="stylesheet" href="theme.css?v=57">
+  <script src="config.js?v=57"></script>
   <script>try{var l=document.createElement("link");l.rel="preconnect";l.href=SB_URL;l.crossOrigin="";document.head.appendChild(l)}catch(e){}</script>
   <title>Subject · Nagarjuna Tech Academy</title>
 </head>
@@ -28,10 +29,10 @@
 </div>
 <div id="modal" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin></script>
-<script src="app.js?v=52"></script>
-<script src="shell.js?v=52"></script>
-<script src="export.js?v=52"></script>
-<script src="marks.js?v=52"></script>
+<script src="app.js?v=57"></script>
+<script src="shell.js?v=57"></script>
+<script src="export.js?v=57"></script>
+<script src="marks.js?v=57"></script>
 <script>
 /* URL:  /subject/DS-2026-2027/materials   (old links  subject.html?id=...#materials  still work and are rewritten to the clean form) */
 const URLSUB = (() => {
@@ -50,7 +51,7 @@ const ADM = ROLE == 'admin', STU = ROLE == 'student';
 let C, ST = [], CRIDS = [], tab = '', showPw = false, q = '';       // CRIDS (admin): ids of the students appointed as CR of this subject
 /* tabs depend on the subject type:  Theory only = Students, Materials, Video Lessons, Marks Share, Notices
                                       Theory + Lab = the same + Lab Programs + Lab Sheet  (v20: Students, Syllabus, Lesson Plan come first) */
-const TABIC = { students: 'users', syllabus: 'book', lessonplan: 'list', materials: 'file', videos: 'play', marks: 'table', notices: 'bell', labs: 'flask', labsheet: 'table', };
+const TABIC = { students: 'users', syllabus: 'book', lessonplan: 'list', materials: 'file', videos: 'play', marks: 'table', notices: 'bell', labs: 'flask', labsheet: 'table', assign: 'clip', exams: 'link', };
 const SEC = () => hasSec();                                                     // fewer than 2 sections = everything works as before
 const LETTERS = () => secLetters();                                             // the letters ticked for this subject
 let secF = '';                                                                  // Students tab: section filter
@@ -151,6 +152,7 @@ students() {
       '<label class="fld">Password<input id="pwd" autocomplete="off" placeholder="empty = Reg No"></label>' +
       (SEC() ? '<label class="fld">Section<select id="scs"><option value="">Choose</option>' + LETTERS().map(x => '<option>' + x + '</option>').join('') + '</select></label>' : '') +
     '</div>' +
+    (ADM ? '<label class="mailpw"><input type="checkbox" id="mailpw" checked> <span><b>E-mail the login ID and password</b> to every new student (single, typed list and Excel)</span></label>' : '') +
     '<div class="row"><button class="btn y" id="add">Add student</button></div>' +
     '<details open><summary>Upload students from Excel</summary><p class="sm">Columns: <b>RegNo, Name, Email, Year, Semester, Mobile, ParentMobile, Password' + (SEC() ? ', Section' : '') + '</b></p>' +
       '<div class="row"><input type="file" id="xf" accept=".xlsx,.xls,.csv" aria-label="Excel file"><button class="btn" id="xi">Upload and add</button><button class="btn alt" id="xt">Download Excel template</button></div></details>' +
@@ -215,7 +217,7 @@ notices() {
       '<div class="row"><button class="btn y" id="np">Post notice</button></div></details>' : '') +
     (C.notices.map(n => '<div class="card item notice"><div class="li"><div class="li-m"><span class="fi tone1">' + ico('bell') + '</span><div class="li-t"><h3 style="margin:0">' + esc(n.title) + '</h3>' +
       (n.due_date ? '<span class="pill wait">' + fmtDate(n.due_date) + '</span> ' : '') + '<span class="sm">Posted ' + fmtDT(n.created_at) + '</span></div></div>' +
-      (ADM ? '<div class="act"><button class="btn alt" onclick="delItem(\'notice_del\',\'' + n.id + '\')">Delete</button></div>' : '') + '</div>' +
+      (ADM ? '<div class="act"><button class="btn y" onclick="noticeEdit(\'' + n.id + '\')">Edit</button><button class="btn" onclick="noticeResend(\'' + n.id + '\')">Resend</button><button class="btn red" onclick="delItem(\'notice_del\',\'' + n.id + '\')">Delete</button></div>' : '') + '</div>' +
       (n.message ? '<div class="rich" style="margin-top:10px">' + richHtml(n.message) + '</div>' : '') + '</div>').join('') || empty('No notices yet.'));
   if (ADM) {
     rteInit();
@@ -228,12 +230,31 @@ notices() {
       const only = document.querySelector('input[name=nto]:checked').value == 'sel' ? [...document.querySelectorAll('.nsc:checked')].map(c => c.value) : null;   // null = all students
       if (only && !only.length) throw Error('Tick at least one student for the e-mail (or choose All students)');
       const m = plain ? html : '';
+      if (NE) {                                                                       // v56: save the changes of an existing notice
+        await T('notice_edit', { i: NE, ti: t, msg: m, d }); NE = null; await load(); toast('Notice updated');
+        if (confirm('Notice updated.\n\nSend the updated notice to the students by e-mail again?')) toast('Notice updated' + await mailPosted(sid, C.subject.code + ' – notice (updated): ' + t, (d ? 'Date: ' + fmtDate(d) + '\n\n' : '') + htmlText(m), 'Notice', (d ? '<p><b>Date:</b> ' + esc(fmtDate(d)) + '</p>' : '') + m));
+        return;
+      }
       await T('notice_add', { sid, ti: t, msg: m, d });
       toast('Notice posted'); await load();
       const body = (d ? '<p><b>Date:</b> ' + esc(fmtDate(d)) + '</p>' : '') + m;
       toast('Notice posted' + await mailPosted(sid, C.subject.code + ' – new notice: ' + t, (d ? 'Date: ' + fmtDate(d) + '\n\n' : '') + htmlText(m), 'Notice', body, only));
     }, $('#np'));
   }
+},
+
+/* ===================== EXAMS (v56): the admin posts exam links, students open them (needs sql/28_edit_resend_exams.sql) ===================== */
+exams() {
+  $('#pane').innerHTML = empty('Loading exams…');
+  T('exam_list', { sid }).then(L => { if (tab != 'exams') return; EX = L; drawExams(); })
+    .catch(e => { $('#pane').innerHTML = empty('Exams are not ready. Run <b>sql/28_edit_resend_exams.sql</b> once in Supabase (' + esc(e.message) + ')'); });
+},
+
+/* ===================== ASSIGNMENTS (v53): admin posts, students submit a Drive link, admin views + grades here (needs sql/25_assignments.sql) ===================== */
+assign() {
+  $('#pane').innerHTML = empty('Loading assignments…');
+  T('assign_list', { sid }).then(L => { if (tab != 'assign') return; AS = L; drawAssign(); })
+    .catch(e => { $('#pane').innerHTML = empty('Assignments are not ready. Run <b>sql/25_assignments.sql</b> once in Supabase (' + esc(e.message) + ')'); });
 },
 
 /* ===================== LAB PROGRAMS (Title + Drive link + Purpose, shared with every student of the subject) ===================== */
@@ -251,7 +272,7 @@ labs() {
       '<span class="sm">' + (l.lab_date ? fmtDate(l.lab_date) + ' · ' : '') + 'Posted ' + fmtDT(l.created_at) + '</span></div></div><div class="act">' +
       (l.link ? '<a class="btn" href="' + esc(l.link) + '" target="_blank" rel="noopener">Open Drive link</a>' : '') +
       (l.program ? '<button class="btn alt" onclick="copyProg(' + ix + ')">Copy program</button>' : '') +
-      (ADM ? '<button class="btn alt" onclick="delItem(\'lab_del\',\'' + l.id + '\')">Delete</button>' : '') + '</div></div>' +
+      (ADM ? '<button class="btn y" onclick="labEdit(\'' + l.id + '\')">Edit</button><button class="btn alt" onclick="labResend(\'' + l.id + '\')">Resend</button><button class="btn red" onclick="delItem(\'lab_del\',\'' + l.id + '\')">Delete</button>' : '') + '</div></div>' +
       (l.task ? '<div class="rich" style="margin-top:12px"><b>Purpose</b><div>' + richHtml(l.task) + '</div></div>' : '') +
       (l.program ? '<pre class="code">' + esc(l.program) + '</pre>' : '') + '</div>').join('') || empty('No lab programs yet.'));
   if (!ADM || !$('#lp')) return;
@@ -261,6 +282,12 @@ labs() {
     if (!t) throw Error('Enter the title');
     if (l && !/^https?:\/\/\S+$/i.test(l)) throw Error('The Drive link must start with https://');
     if (!l && !m) throw Error('Give a Drive link or a purpose (at least one of them)');
+    if (LE) {                                                                         // v56: save the changes of an existing lab program
+      try { await T('lab_edit', { i: LE, ti: t, lk: l, pu: m }); } catch (er) { throw /lab_edit|schema cache/i.test(er.message || '') ? Error('Run the SQL file 28_edit_resend_exams.sql once in Supabase (see README), then try again.') : er; }
+      LE = null; await load(); toast('Lab program updated');
+      if (confirm('Lab program updated.\n\nSend it to the students by e-mail again?')) toast('Lab program updated' + await mailPosted(sid, C.subject.code + ' – Lab program (updated): ' + t, 'Lab program: ' + t + (m ? '\n\nPurpose:\n' + htmlText(m) : ''), 'Lab Program', '<p><b>' + esc(t) + '</b></p>' + (l ? '<p><a href="' + esc(l) + '">Open the Drive link</a></p>' : '') + (m ? '<p><b>Purpose:</b></p>' + m : '')));
+      return;
+    }
     try { await T('lab_share', { sid, ti: t, lk: l, pu: m }); }
     catch (er) { throw /lab_share|schema cache/i.test(er.message || '') ? Error('Run the SQL files 19_lab_programs_drive.sql and 20_sections_lab_purpose.sql once in Supabase (see README), then try again.') : er; }
     await load();
@@ -303,6 +330,13 @@ async function addStudents(rows) {
   if (r.skipped.length) msg.push(r.skipped.length + ' skipped: ' + r.skipped.map(x => x.regno + ' (' + x.why + ')').join('; '));
   toast(msg.join(' · '), !r.added.length && !r.existing.length);
   await load();
+  if (ADM && r.added.length && $('#mailpw') && $('#mailpw').checked) {                       // e-mail the login ID + password to the new students
+    const by = {}; rows.forEach(x => by[String(x.regno || '').trim().toUpperCase()] = x);
+    const list = r.added.map(a => { const p = String((by[a.regno] || {}).password || '').trim(); return { ...a, pw: p.length >= 5 && p.toUpperCase() != a.regno ? p : a.regno }; });
+    toast('Emailing the login to ' + list.length + ' student(s)… please wait');
+    const m = await mailLogin(list, C.subject.code);
+    toast('Login e-mail: ' + m.sent + ' sent' + (m.failed.length ? ', ' + m.failed.length + ' failed (' + (m.err || 'no valid e-mail address') + ')' : ''), !m.sent);
+  }
 }
 function setSec(i, v) { run(async () => { await T('student_section', { sid, ids: [i], sec: v }); toast(v ? 'Section ' + v + ' saved' : 'Section cleared'); await load(); }); }
 function stTable() {
@@ -404,6 +438,182 @@ function rteInit() {
 }
 
 function copyProg(ix) { navigator.clipboard.writeText(C.labs[ix].program).then(() => toast('Program copied'), () => toast('Could not copy', 1)); }
+
+/* ---------- Assignments ---------- */
+let AS = [];
+const todayS = () => new Date().toISOString().slice(0, 10);
+const linkBtn = (u, t, c) => '<a class="btn ' + (c || '') + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + t + '</a>';
+function drawAssign() {
+  const td = todayS();
+  $('#pane').innerHTML =
+    (ADM ? '<details class="card addc"' + (AS.length ? '' : ' open') + '>' + addHead('Post assignment') +
+      '<div class="form2" style="margin-top:14px"><label class="fld">Title<input id="at" maxlength="150" autocomplete="off"></label>' +
+      '<label class="fld">Last date<input id="ad" type="date"></label>' +
+      '<label class="fld">Marks (optional)<input id="am" type="number" min="1" max="1000" inputmode="numeric"></label>' +
+      '<label class="fld">Question link (optional)<input id="al" type="url" placeholder="https://" autocomplete="off"></label></div>' +
+      '<label class="fld" style="margin-top:12px">Details / instructions<textarea id="ax" rows="4" maxlength="5000"></textarea></label>' +
+      '<p class="sm" style="margin:8px 0 0">Students submit their <b>Google Drive link</b> here. Tell them to set sharing to "Anyone with the link can view".</p>' +
+      '<div class="row"><button class="btn y" id="ap">Post assignment</button></div></details>' : '') +
+    (AS.map(a => ADM ? admCard(a, td) : stuCard(a, td)).join('') || empty('No assignments yet.'));
+  featBar();
+  if (ADM) $('#ap').onclick = e => run(async () => {
+    const t = $('#at').value.trim(), l = $('#al').value.trim(), m = $('#am').value;
+    if (!t) throw Error('Enter the title');
+    if (l && !/^https?:\/\/\S+$/i.test(l)) throw Error('The link must start with https://');
+    await T('assign_add', { sid, ti: t, dt: $('#ax').value, lk: l, due: $('#ad').value || null, mx: m ? +m : null });
+    toast('Assignment posted'); await load();
+  }, $('#ap'));
+  else document.querySelectorAll('.subgo').forEach(b => b.onclick = () => run(async () => {
+    const box = b.closest('.card'), lk = box.querySelector('.sl').value.trim(), nt = box.querySelector('.sn').value.trim();
+    await T('assign_submit', { aid: b.dataset.a, lk, nt }); toast('Submitted'); await load();
+  }, b));
+}
+const asMeta = a => '<div class="meta">' + (a.due_date ? '<span class="pill wait">Last date ' + fmtDate(a.due_date) + '</span>' : '') + (a.max_marks ? '<span class="pill">' + a.max_marks + ' marks</span>' : '') + '<span class="pill">Posted ' + fmtDate(a.created_at) + '</span></div>';
+const asBody = a => (a.details ? '<p style="white-space:pre-wrap;margin:8px 0">' + esc(a.details) + '</p>' : '');
+function admCard(a, td) {
+  const pc = a.total ? Math.round(100 * a.submitted / a.total) : 0;
+  return '<div class="card item asg" id="as' + a.id + '"><div class="li"><div class="li-m"><span class="fi tone1">' + ico('clip') + '</span><div class="li-t"><h3 style="margin:0">' + esc(a.title) + '</h3></div></div>' +
+    '<div class="act">' + (a.link ? linkBtn(a.link, 'Question', 'alt') : '') + '<button class="btn" onclick="openSubs(\'' + a.id + '\')">View submissions</button>' +
+    '<button class="btn red" onclick="delItem(\'assign_del\',\'' + a.id + '\')">Delete</button></div></div>' + asMeta(a) + asBody(a) +
+    '<div class="progress" title="' + pc + '%"><i style="width:' + pc + '%"></i></div><span class="sm"><b>' + a.submitted + '</b> of ' + a.total + ' students submitted</span><div id="sb' + a.id + '"></div></div>';
+}
+function stuCard(a, td) {
+  const m = a.mine, late = !m && a.due_date && a.due_date < td, lateSub = m && a.due_date && String(m.submitted_at).slice(0, 10) > a.due_date;
+  const cls = m ? 'done' : late ? 'late' : a.due_date ? 'due' : '';
+  const graded = m && (m.marks || m.remark);
+  return '<div class="card item asg ' + cls + '"><div class="li"><div class="li-m"><span class="fi tone1">' + ico('clip') + '</span><div class="li-t"><h3 style="margin:0">' + esc(a.title) + '</h3></div></div>' +
+    '<div class="act">' + (a.link ? linkBtn(a.link, 'Question', 'alt') : '') + '</div></div>' + asMeta(a) + asBody(a) +
+    (m ? '<p><span class="pill ok">Submitted ' + fmtDT(m.submitted_at) + '</span>' + (lateSub ? ' <span class="pill no">Late</span>' : '') + '</p>' +
+         '<p>' + linkBtn(m.link, 'Open my Drive link', 'alt') + '</p>' : late ? '<p><span class="pill no">Last date is over – you can still submit</span></p>' : '<p><span class="pill wait">Not submitted yet</span></p>') +
+    (graded ? '<p style="margin-top:8px"><b>Marks: ' + esc(m.marks || '–') + (a.max_marks ? ' / ' + a.max_marks : '') + '</b>' + (m.remark ? ' · ' + esc(m.remark) : '') + '</p>' : '') +
+    (m && m.marks ? '' : '<div class="subform"><input class="sl" type="url" placeholder="Paste your Google Drive link (https://…)" value="' + esc(m ? m.link : '') + '">' +
+      '<input class="sn" maxlength="300" placeholder="Note for sir (optional)" value="' + esc(m ? m.note || '' : '') + '" style="flex:1 1 200px">' +
+      '<button class="btn y subgo" data-a="' + a.id + '">' + (m ? 'Update link' : 'Submit') + '</button></div>') + '</div>';
+}
+async function openSubs(aid) {
+  const box = $('#sb' + aid); if (box.dataset.open) { box.innerHTML = ''; delete box.dataset.open; return; }
+  box.innerHTML = '<p class="sm">Loading…</p>';
+  const a = AS.find(x => x.id == aid), rows = await T('assign_subs', { aid }).catch(e => { toast(e.message, 1); return []; });
+  box.dataset.open = 1; ASROWS[aid] = rows;
+  const done = rows.filter(r => r.sub_id), miss = rows.filter(r => !r.sub_id), graded = done.filter(r => r.marks).length, late = done.filter(r => a.due_date && String(r.submitted_at).slice(0, 10) > a.due_date).length;
+  const tile = (n, l, c) => '<div class="atile ' + c + '"><b>' + n + '</b><span>' + l + '</span></div>';
+  const row = r => r.sub_id
+    ? '<div class="sub-row"><div><b>' + esc(r.name) + '</b><span class="sm">' + esc(r.regno) + (r.section ? ' · Sec ' + esc(r.section) : '') + '</span></div>' +
+      '<div><span class="sm">' + fmtDT(r.submitted_at) + '</span>' + (a.due_date && String(r.submitted_at).slice(0, 10) > a.due_date ? '<span class="pill no">Late</span>' : '') + (r.note ? '<span class="sm">“' + esc(r.note) + '”</span>' : '') + '</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap"><input class="gm" style="width:90px" maxlength="10" placeholder="Marks" value="' + esc(r.marks || '') + '"><input class="gr" style="flex:1 1 120px" maxlength="300" placeholder="Remark" value="' + esc(r.remark || '') + '"></div>' +
+      '<div style="display:flex;gap:6px">' + linkBtn(r.link, 'Open') + '<button class="btn y" onclick="gradeSub(this,\'' + r.sub_id + '\')">Save</button></div></div>'
+    : '<div class="sub-row miss"><div><b>' + esc(r.name) + '</b><span class="sm">' + esc(r.regno) + (r.section ? ' · Sec ' + esc(r.section) : '') + '</span></div><div><span class="pill no">Not submitted</span></div><div></div><div></div></div>';
+  box.innerHTML = '<div class="atiles">' + tile(done.length, 'Submitted', 'b') + tile(miss.length, 'Not submitted', 'r') + tile(late, 'Late', 'y') + tile(graded + ' / ' + done.length, 'Marks given', 'g') + '</div>' +
+    '<div class="row" style="margin:12px 0 0"><button class="btn alt" onclick="asgXlsx(\'' + aid + '\')">⬇ Download Excel (marks sheet)</button>' +
+    '<label class="btn y" style="cursor:pointer">⬆ Upload marks (Excel)<input type="file" accept=".xlsx,.xls,.csv" hidden onchange="asgUpload(this,\'' + aid + '\')"></label></div>' +
+    '<p class="sm" style="margin:6px 0 0">Excel columns: <b>RegNo, Marks, Remark</b>. Only students who submitted get marks. Use <b>AB</b> for absent. Empty cells are left unchanged.</p>' +
+    '<h3 style="margin:16px 0 6px">Submitted (' + done.length + ')</h3>' + (done.map(row).join('') || '<p class="sm">Nobody has submitted yet.</p>') +
+    '<h3 style="margin:16px 0 6px">Not submitted (' + miss.length + ')</h3>' + (miss.map(row).join('') || '<p class="sm">Everybody has submitted.</p>');
+}
+function gradeSub(b, id) { const r = b.closest('.sub-row'); run(async () => { await T('assign_grade', { subid: id, mk: r.querySelector('.gm').value, rm: r.querySelector('.gr').value }); toast('Saved'); }, b); }
+
+/* ---------- Assignments: marks sheet download + marks upload from Excel (needs sql/26_assignment_marks_bulk.sql) ---------- */
+let ASROWS = {};
+const xkey = h => String(h).toLowerCase().replace(/[^a-z]/g, ''), xpick = (r, names) => { for (const h in r) if (names.includes(xkey(h))) return String(r[h]).trim(); return ''; };
+function asgXlsx(aid) {
+  const a = AS.find(x => x.id == aid), rows = ASROWS[aid] || [];
+  const late = r => a.due_date && r.submitted_at && String(r.submitted_at).slice(0, 10) > a.due_date ? 'Late' : '';
+  run(() => exportTable('xlsx', ['RegNo', 'Name', 'Section', 'Drive Link', 'Submitted', 'Late', 'Marks', 'Remark'],
+    rows.map(r => [r.regno, r.name, r.section || '', r.link || '', r.submitted_at ? fmtDT(r.submitted_at) : 'Not submitted', late(r), r.marks || '', r.remark || '']),
+    a.title, 'assignment-' + C.subject.code + '-' + a.title.replace(/[^a-z0-9]+/gi, '-').slice(0, 30), { note: a.title + (a.max_marks ? ' · maximum ' + a.max_marks + ' marks' : ''), sheet: 'Marks' }));
+}
+function asgUpload(inp, aid) {
+  const f = inp.files[0]; inp.value = ''; if (!f) return;
+  run(async () => {
+    await lib(XLSX_URL);
+    const wb = XLSX.read(await f.arrayBuffer()), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+    const list = rows.map(r => ({ regno: xpick(r, ['regno', 'registrationno', 'registerno', 'rollno', 'id']), marks: xpick(r, ['marks', 'mark', 'score', 'marksobtained', 'obtained']), remark: xpick(r, ['remark', 'remarks', 'comment', 'comments', 'feedback']) }))
+      .filter(r => r.regno && (r.marks || r.remark));
+    if (!list.length) throw Error('No marks found. Columns needed: RegNo and Marks (Remark optional)');
+    if (!confirm('Save marks of ' + list.length + ' student(s) from this file?')) return;
+    const r = await T('assign_grade_bulk', { aid, rw: list });
+    toast(r.updated + ' saved' + (r.skipped.length ? ' · ' + r.skipped.length + ' skipped: ' + r.skipped.slice(0, 6).map(x => x.regno + ' (' + x.why + ')').join('; ') + (r.skipped.length > 6 ? '…' : '') : ''), !r.updated);
+    const b = $('#sb' + aid); delete b.dataset.open; await openSubs(aid);
+  });
+}
+
+/* ---------- v56: Edit + Resend of notices / lab programs, Exams ---------- */
+let NE = null, LE = null, EE = null, EX = [];
+const editStart = (btnId, label, cancelFn) => {                                    // switch the add form into "edit" mode
+  const d = document.querySelector('details.addc'); d.open = true; $(btnId).textContent = label;
+  if (!document.getElementById('xcancel')) { const b = document.createElement('button'); b.id = 'xcancel'; b.type = 'button'; b.className = 'btn alt'; b.textContent = 'Cancel edit'; b.onclick = cancelFn; $(btnId).after(b); }
+  d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+function noticeEdit(id) {
+  const n = C.notices.find(x => x.id == id); if (!n) return; NE = id;
+  $('#nt').value = n.title; $('#nd').value = n.due_date ? String(n.due_date).slice(0, 10) : ''; $('#ni').innerHTML = n.message || '';
+  editStart('#np', 'Save changes', () => { NE = null; draw(); });
+}
+async function noticeResend(id) {
+  const n = C.notices.find(x => x.id == id); if (!n || !confirm('E-mail this notice again to all students of this subject?')) return;
+  const dd = n.due_date ? String(n.due_date).slice(0, 10) : '';
+  toast('Notice' + await mailPosted(sid, C.subject.code + ' – notice: ' + n.title, (dd ? 'Date: ' + fmtDate(dd) + '\n\n' : '') + htmlText(n.message || ''), 'Notice', (dd ? '<p><b>Date:</b> ' + esc(fmtDate(dd)) + '</p>' : '') + (n.message || '')));
+}
+function labEdit(id) {
+  const l = C.labs.find(x => x.id == id); if (!l) return; LE = id;
+  $('#lt').value = l.title; $('#ll').value = l.link || ''; $('#ni').innerHTML = l.task || '';
+  editStart('#lp', 'Save changes', () => { LE = null; draw(); });
+}
+async function labResend(id) {
+  const l = C.labs.find(x => x.id == id); if (!l || !confirm('E-mail this lab program again to all students of this subject?')) return;
+  toast('Lab program' + await mailPosted(sid, C.subject.code + ' – Lab program: ' + l.title, 'Lab program: ' + l.title + (l.task ? '\n\nPurpose:\n' + htmlText(l.task) : ''), 'Lab Program',
+    '<p><b>' + esc(l.title) + '</b></p>' + (l.link ? '<p><a href="' + esc(l.link) + '">Open the Drive link</a></p>' : '') + (l.task ? '<p><b>Purpose:</b></p>' + l.task : '')));
+}
+const exWhen = x => (x.exam_date ? fmtDate(x.exam_date) : '') + (x.exam_time ? ' · ' + String(x.exam_time).slice(0, 5) : '');
+function exMail(x) {
+  return { text: 'Exam: ' + x.title + '\n' + (exWhen(x) ? 'When: ' + exWhen(x) + '\n' : '') + (x.duration ? 'Duration: ' + x.duration + ' minutes\n' : '') + 'Exam link: ' + x.link + (x.details ? '\n\n' + htmlText(x.details) : ''),
+    html: '<p><b>' + esc(x.title) + '</b></p>' + (exWhen(x) ? '<p><b>When:</b> ' + esc(exWhen(x)) + (x.duration ? ' · ' + x.duration + ' minutes' : '') + '</p>' : '') +
+      '<p><a href="' + esc(x.link) + '" style="display:inline-block;background:#1F4FD8;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Open the exam link</a></p>' + (x.details ? '<p><b>Instructions:</b></p>' + x.details : '') };
+}
+function drawExams() {
+  const td = new Date().toISOString().slice(0, 10);
+  $('#pane').innerHTML =
+    (ADM ? '<details class="card addc"' + (EX.length ? '' : ' open') + '>' + addHead('Post exam link') +
+      '<div class="form2" style="margin-top:14px"><label class="fld">Exam title<input id="et" maxlength="150" autocomplete="off" placeholder="e.g. Internal Exam 1"></label>' +
+      '<label class="fld">Exam link (Google Form / any link)<input id="el" type="url" placeholder="https://" autocomplete="off"></label>' +
+      '<label class="fld">Date (optional)<input id="ed" type="date"></label><label class="fld">Time (optional)<input id="etm" type="time"></label>' +
+      '<label class="fld">Duration in minutes (optional)<input id="edu" type="number" min="1" max="600" inputmode="numeric"></label></div>' +
+      '<div class="fld" style="margin-top:14px"><label id="nilbl">Instructions (optional)</label>' + rteBar() + '<div id="ni" class="rte-ed rich" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="nilbl"></div></div>' +
+      '<div class="row"><button class="btn y" id="ep">Post exam link</button></div></details>' : '') +
+    (EX.map(x => {
+      const st = x.exam_date ? (x.exam_date < td ? ['no', 'Date over'] : x.exam_date == td ? ['ok', 'Today'] : ['wait', 'Upcoming']) : null;
+      return '<div class="card item asg ' + (st && st[0] == 'ok' ? 'done' : st && st[0] == 'no' ? 'late' : 'due') + '"><div class="li"><div class="li-m"><span class="fi tone1">' + ico('link') + '</span><div class="li-t"><h3 style="margin:0">' + esc(x.title) + '</h3></div></div>' +
+        '<div class="act"><a class="btn" href="' + esc(x.link) + '" target="_blank" rel="noopener">Open exam link</a>' +
+        (ADM ? '<button class="btn y" onclick="examEdit(\'' + x.id + '\')">Edit</button><button class="btn alt" onclick="examResend(\'' + x.id + '\')">Resend</button><button class="btn red" onclick="delItem(\'exam_del\',\'' + x.id + '\')">Delete</button>' : '') + '</div></div>' +
+        '<div class="meta">' + (st ? '<span class="pill ' + st[0] + '">' + st[1] + '</span>' : '') + (exWhen(x) ? '<span class="pill wait">' + esc(exWhen(x)) + '</span>' : '') + (x.duration ? '<span class="pill">' + x.duration + ' min</span>' : '') + '<span class="pill">Posted ' + fmtDate(x.created_at) + '</span></div>' +
+        (x.details ? '<div class="rich" style="margin-top:6px">' + richHtml(x.details) + '</div>' : '') + '</div>';
+    }).join('') || empty('No exam links yet.'));
+  featBar();
+  if (!ADM) return;
+  rteInit();
+  $('#ep').onclick = e => run(async () => {
+    const t = $('#et').value.trim(), l = $('#el').value.trim(), ed = $('#ni'), m = ed.textContent.trim() ? cleanHtml(ed.innerHTML) : '', du = $('#edu').value;
+    if (!t) throw Error('Enter the exam title');
+    if (!/^https?:\/\/\S+$/i.test(l)) throw Error('Paste the exam link (it must start with https://)');
+    const a = { ti: t, lk: l, ds: m, d: $('#ed').value, tm: $('#etm').value, du: du ? +du : null };
+    const x = { title: t, link: l, details: m, exam_date: a.d, exam_time: a.tm, duration: a.du }, mm = exMail(x);
+    try { if (EE) { await T('exam_edit', { i: EE, ...a }); } else await T('exam_add', { sid, ...a }); }
+    catch (er) { throw /exam_|schema cache/i.test(er.message || '') ? Error('Run the SQL file 28_edit_resend_exams.sql once in Supabase (see README), then try again.') : er; }
+    const was = EE; EE = null; await load();
+    if (was) { toast('Exam updated'); if (confirm('Exam updated.\n\nSend it to the students by e-mail again?')) toast('Exam updated' + await mailPosted(sid, C.subject.code + ' – Exam (updated): ' + t, mm.text, 'Exam', mm.html)); }
+    else toast('Exam link posted' + await mailPosted(sid, C.subject.code + ' – Exam: ' + t, mm.text, 'Exam', mm.html));
+  }, $('#ep'));
+}
+function examEdit(id) {
+  const x = EX.find(v => v.id == id); if (!x) return; EE = id;
+  $('#et').value = x.title; $('#el').value = x.link; $('#ed').value = x.exam_date ? String(x.exam_date).slice(0, 10) : ''; $('#etm').value = x.exam_time ? String(x.exam_time).slice(0, 5) : ''; $('#edu').value = x.duration || ''; $('#ni').innerHTML = x.details || '';
+  editStart('#ep', 'Save changes', () => { EE = null; drawExams(); });
+}
+async function examResend(id) {
+  const x = EX.find(v => v.id == id); if (!x || !confirm('E-mail this exam link again to all students of this subject?')) return; const mm = exMail(x);
+  toast('Exam' + await mailPosted(sid, C.subject.code + ' – Exam: ' + x.title, mm.text, 'Exam', mm.html));
+}
+
 function delItem(fn, i) { if (!confirm('Delete this item?')) return; run(async () => { await T(fn, { i }); await load(); }); }
 
 if (needLogin()) {

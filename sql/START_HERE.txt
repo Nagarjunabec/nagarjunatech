@@ -44,8 +44,25 @@ CASE J - already on v36 and you want v37 (description in Edit marks + Colors leg
    Run ONE file:   18_marks_description_update.sql
    (Nothing is lost. If you are on an older version, run the files of the cases above first, then 17 and 18.)
 
+CASE T - already on v55 and you want v56 (Exams, Edit of notices and lab programs)  (keeps all data)
+   Run ONE file:   28_edit_resend_exams.sql      (after file 27; 1 new table + 6 new functions; safe to run again)
+
+CASE S - already on v54 and you want v55 (Note in the marks sheets)  (keeps all data)
+   Run ONE file:   28_edit_resend_exams.sql       v56: notice_edit, lab_edit, exams (table exams; exam_add / exam_edit / exam_del / exam_list)
+   27_marks_notes.sql      (after file 26; ONE new table + 2 new functions; safe to run again)
+   (Detain list needs NO SQL.)
+
+CASE R - already on v53 and you want v54 (upload assignment marks from Excel)  (keeps all data)
+   Run ONE file:   27_marks_notes.sql             v55: note of a marks sheet (table mark_notes; marks_note_get / marks_note_set)
+   26_assignment_marks_bulk.sql      (after file 25; adds ONE new function; safe to run again)
+
+CASE Q - already on v49 (or later) and you want v53 (Assignments: admin posts, students submit a Drive link, admin views + gives marks)  (keeps all data)
+   Run ONE file:   26_assignment_marks_bulk.sql   v54: assign_grade_bulk (assignment marks from Excel)
+   25_assignments.sql      (after file 24; creates 2 NEW tables + 7 NEW functions; nothing existing is changed; safe to run again)
+
 CASE P - already on v46 (or later) and you want v49 (CR = a normal student appointed by the admin; ONE extra feature: Add students)  (keeps all data)
-   Run ONE file:   24_student_cr.sql      (after file 23; nothing is deleted; safe to run again)
+   Run ONE file:   25_assignments.sql             v53: assignments + Drive-link submissions + marks (tables assignments, assignment_subs; assign_* functions)
+   24_student_cr.sql      (after file 23; nothing is deleted; safe to run again)
    Without this file the website still works, but "Make CR" / "Add Students" do nothing useful.
 
 CASE O - already on v42..v45 and you want v46 (tick the sections of a subject: any of A-J, for example A, C, F)  (keeps all data)

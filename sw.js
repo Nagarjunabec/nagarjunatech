@@ -1,5 +1,5 @@
 /* ==========================================================================
-   sw.js (v52) – keeps the site files on the device so every page opens fast.
+   sw.js (v57) – keeps the site files on the device so every page opens fast.
    • Pages (html)                  : network first (always the newest), the saved copy only when the network is slow / offline
    • style.css?v= app.js?v= ...    : saved copy first (the address changes with every version, so they are never old)
    • images / icons                : saved copy first, refreshed in the background
@@ -7,9 +7,9 @@
    • The database (supabase.co), the e-mail function (/.netlify/) and everything else: NOT touched at all
    The Refresh button of the site removes this cache and reloads.
    ========================================================================== */
-const VER = 'nta-v52';
+const VER = 'nta-v57';
 const SUPA = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/';
-const CORE = ['style.css?v=52', 'app.js?v=52', 'shell.js?v=52', 'export.js?v=52', 'marks.js?v=52', 'assets/logo-sm.webp', 'assets/logo.png', 'assets/icon-192.png'];
+const CORE = ['style.css?v=57', 'theme.css?v=57', 'app.js?v=57', 'shell.js?v=57', 'export.js?v=57', 'marks.js?v=57', 'assets/logo-sm.webp', 'assets/logo.png', 'assets/icon-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {

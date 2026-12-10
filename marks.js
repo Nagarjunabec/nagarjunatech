@@ -294,6 +294,7 @@ async function marksView(kind) {
     await T('marks_cols_save', { sid, kd: kdOf(kind), cols });
   }
   MK[kind] = { kind, cols, rows: d.rows || [], rc: d.row_colors || null, pub: d.published };            // pub: true / false (undefined = SQL file 17 not run yet)
+  try { MK[kind].note = (await T('marks_note_get', { sid, kd: kdOf(kind) })) || ''; } catch (e) { MK[kind].note = ''; MK[kind].noteNA = true; }     // v55: needs sql/27_marks_notes.sql
   drawMarks(kind);
 }
 /* a student has only ONE row: show it as a score card (v50): big tiles for the totals (formula columns), then one line per column with a progress bar */
@@ -302,7 +303,7 @@ function myMarks(M, TC, cols, kind) {
   const cell = c => { const ab = c.type != 'formula' && isAB((r.vals || {})[c.id]); return { c, ab, hc: cellColor(TC.colr[c.id], v[c.id], ab) || null, val: ab ? 'AB' : (fmtN(v[c.id]) || '–') }; };
   const all = cols.map(cell), tot = all.filter(x => x.c.type == 'formula'), parts = all.filter(x => x.c.type != 'formula');
   const cv = x => x.hc ? ' cv" style="--cb:' + x.hc + ';--ci:' + inkOn(x.hc) : '';
-  const tile = x => '<div class="sct' + cv(x) + '"><small>' + esc(x.c.name) + '</small><b>' + esc(x.val) + '</b></div>';
+  const tile = x => '<div class="sct' + cv(x) + '"' + (x.val === 'DETAIN' ? ' data-dt="1"' : '') + '><small>' + esc(x.c.name) + '</small><b>' + esc(x.val) + '</b></div>';
   const line = x => {
     const mx = colMax(x.c), n = num(v[x.c.id]), pct = mx && n != null && !x.ab ? Math.max(0, Math.min(100, n / mx * 100)) : null;
     return '<div class="scr"><div class="scn"><b>' + esc(x.c.name) + '</b>' + (kind == 'lab' && x.c.desc ? '<span class="mmd">' + esc(x.c.desc) + '</span>' : '') + '</div>' +
@@ -325,7 +326,7 @@ function drawMarks(kind, keepScroll) {
     const v = calcRow(cols, r.vals || {}), h = rowHex(M, TC, r, v), hm = TC.rowc[r.student_id] || null;                  // h = the color the admin gave this row (or null)
     return '<tr data-ri="' + ri + '"' + (h ? ' data-rc="1" style="--rc:' + mixW(h, .18) + ';--rcs:' + h + '"' : '') + '><td>' + (ADM && kind == 'lab' ? sw('cpr', r.student_id, hm) : '') + '<b>' + esc(r.regno) + '</b></td><td>' + esc(r.name) + '</td>' + cols.map(c => {
       const hc = cellColor(TC.colr[c.id], v[c.id], c.type != 'formula' && isAB((r.vals || {})[c.id])), k = (c.type == 'formula' ? 'fc' : '') + (hc ? ' cv' : ''), st = hc ? ' style="--cb:' + hc + ';--ci:' + inkOn(hc) + '"' : '';          // the first column rule that fits this cell gives its color
-      return c.type == 'formula' ? '<td class="' + k + '"' + st + ' data-f="' + c.id + '"><b>' + fmtN(v[c.id]) + '</b></td>' :
+      return c.type == 'formula' ? '<td class="' + k + '"' + st + ' data-f="' + c.id + '"' + (v[c.id] === 'DETAIN' ? ' data-dt="1"' : '') + '><b>' + fmtN(v[c.id]) + '</b></td>' :
         '<td class="' + k + '"' + st + '>' + (isAB((r.vals || {})[c.id]) ? '<b>AB</b>' : esc(fmtN(v[c.id]) || '–')) + '</td>'; }).join('') +
       (ADM ? '<td class="act"><a onclick="rowView(\'' + kind + '\',' + ri + ')">View</a><a onclick="rowEdit(\'' + kind + '\',' + ri + ')">Edit</a><a onclick="rowDel(\'' + kind + '\',' + ri + ')">Delete</a></td>' : '') + '</tr>';
   }).join('');
@@ -336,16 +337,18 @@ function drawMarks(kind, keepScroll) {
       '<span class="mkxs">' + esc(C.subject.code) + (STU ? '' : ' · ' + M.rows.length + ' student' + (M.rows.length == 1 ? '' : 's') + ' · ' + cols.length + ' col' + (cols.length == 1 ? '' : 's')) + '</span></div>' +
       (ADM ? '<div class="mkxa"><button class="btn y" id="mac">+ Column</button><button class="btn alt" id="mim">Import</button><i class="mkxd"></i>' +
         (kind == 'lab' ? '<button class="btn alt" id="mrc">Row colors</button><button class="btn alt" id="mrr">Row rules</button><button class="btn alt" id="mcc">Column colors</button><i class="mkxd"></i>' : '') +
+        '<button class="btn alt" id="mnt">📝 Note</button>' + (cols.some(c => c.type == 'formula') ? '<button class="btn red" id="mdt">Detain list</button>' : '') + '<i class="mkxd"></i>' +
         '<button class="btn alt" id="mdx">Excel</button><button class="btn alt" id="mdp">PDF</button><button class="btn alt" id="mdw">Word</button><i class="mkxd"></i>' +
         '<a class="btn alt" href="/instructions.html" target="_blank" rel="noopener">Formulas</a>' +
         (M.pub === undefined ? '' : '<i class="mkxd"></i><button class="btn alt" id="mpb">' + (M.pub ? 'Unpublish' : 'Publish') + '</button><span class="mkp ' + (M.pub ? 'on' : 'off') + '">' + (M.pub ? 'Published' : 'Not published') + '</span>') +
-        '<button class="btn alt mkdel" id="mrs">Delete sheet</button></div>' : STU ? '' : '<span class="mkxs">View only</span>') + '</div>' + secBar(kind) +
+        '<button class="btn alt mkdel" id="mrs">Delete sheet</button></div>' : STU ? '' : '<span class="mkxs">View only</span>') + '</div>' + secBar(kind) + noteBox(M) +
     (ADM && M.pub === undefined ? '<p class="sm" style="margin:0 0 8px">⚠ Run the SQL file <code>17_marks_publish_timetable.sql</code> once in Supabase to use Publish.</p>' : '') +
     (!cols.length ? '<p class="sm">' + (ADM ? 'No columns yet. Click <b>+ Add column</b> to create the first one (for example Lab 1, Lab 2, then a Total formula), or <b>⬆ Import</b> marks from Excel.' : M.pub === false ? '🔒 The marks are not published yet. You will get a notification when they are.' : 'No marks have been shared yet.') + '</p>' :
       !M.rows.length ? '<p class="sm">' + (STU ? 'Your marks have not been entered yet.' : kind == 'lab' || ADM || ROLE == 'cr' ? 'There are no students in this subject yet (add them in the Students tab).' : '') + '</p>' :
-      (STU ? myMarks(M, TC, cols, kind) : '<div class="tw mk' + (kind == 'lab' ? ' plain' : '') + '"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>') + legend);
+      (STU ? myMarks(M, TC, cols, kind) : mkNav() + '<div class="tw mk' + (kind == 'lab' ? ' plain' : '') + '"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>') + legend);
   const sbox = document.querySelector('.tw.mk');                                                    // Lab Marks: the bottom scroll bar is right-to-left (see .tw.mk.plain in style.css); a redraw keeps the scroll position
   if (sbox) { if (keepX != null) { sbox.scrollLeft = keepX; sbox.scrollTop = keepY; } }
+  bindNav();
   if (!ADM) return;
   $('#mac').onclick = () => colModal(kind);
   $('#mim').onclick = () => importModal(kind);
@@ -356,6 +359,7 @@ function drawMarks(kind, keepScroll) {
     toast(M.pub ? 'Unpublished' : 'Published – students can see their marks'); await marksView(kind);
   }, e.target);
   if (kind == 'lab') { $('#mrc').onclick = () => tcModal(kind); $('#mcc').onclick = () => condModal(kind); $('#mrr').onclick = () => condModal(kind, '__row'); pane.onchange = e => tcQuick(kind, e); }          // 🎨 Row colors, 🎨 Column colors, and the small row swatches in the table
+  $('#mnt').onclick = () => noteModal(kind); if ($('#mdt')) $('#mdt').onclick = () => detainModal(kind);
   $('#mdx').onclick = e => run(() => mkDownload(kind, 'xlsx'), e.target); $('#mdp').onclick = e => run(() => mkDownload(kind, 'pdf'), e.target); $('#mdw').onclick = e => run(() => mkDownload(kind, 'doc'), e.target);
   $('#mrs').onclick = e => run(async () => {
     if (!confirm('Delete the whole ' + mkTitle(kind) + secTxt(kind) + ' sheet (all columns and all marks) of ' + C.subject.code + '? This cannot be undone.')) return;
@@ -652,4 +656,71 @@ function importModal(kind) {
     await T('marks_save', { sid, kd: kdOf(kind), rw });
     closeModal(); toast('Imported ' + rw.length + ' student(s)' + (M.pub === false ? ' · not published yet: press Publish when ready' : '')); await marksView(kind);
   }, e.target);
+}
+
+
+/* ==========================================================================
+   v55: note of the sheet, left / right navigation, DETAIN LIST
+   ========================================================================== */
+/* the note (message) of a sheet: everybody sees it, only the admin edits it (needs sql/27_marks_notes.sql) */
+const noteBox = M => M.note ? '<div class="mknote"><b>📝 Note</b><p>' + esc(M.note).replace(/\n/g, '<br>') + '</p></div>' : '';
+function noteModal(kind) {
+  const M = MK[kind];
+  modal('<h3>📝 Note for ' + mkTitle(kind) + secTxt(kind) + '</h3><p class="sm" style="margin:-4px 0 10px">Every student of this subject sees this note above the marks. Only you can edit or remove it.</p>' +
+    '<textarea id="mnx" rows="6" maxlength="1500" placeholder="Type the message, for example: Final internal marks are out of 30. Students below 20 are detained.">' + esc(M.note || '') + '</textarea>' +
+    '<div class="row" style="margin:12px 0 0"><button class="btn y" id="mns">Save note</button>' + (M.note ? '<button class="btn red" id="mnd">Remove note</button>' : '') + '<button class="btn alt" onclick="closeModal()">Cancel</button></div>');
+  const save = (txt, msg) => run(async () => {
+    try { await T('marks_note_set', { sid, kd: kdOf(kind), nt: txt }); }
+    catch (er) { throw /marks_note|schema cache/i.test(er.message || '') ? Error('Run the SQL file 27_marks_notes.sql once in Supabase (see README), then try again.') : er; }
+    closeModal(); toast(msg); await marksView(kind);
+  });
+  $('#mns').onclick = e => save($('#mnx').value, $('#mnx').value.trim() ? 'Note saved – students can see it' : 'Note removed');
+  if ($('#mnd')) $('#mnd').onclick = () => { if (confirm('Remove the note?')) save('', 'Note removed'); };
+}
+
+/* ◀ ▶ buttons to move the wide table left / right (Lab Marks opens at the RIGHT end, where the final marks are) */
+const mkNav = () => '<div class="mknav"><button type="button" class="btn alt xs" data-go="left" title="Go to the first columns (Reg No, Name)">⇤ Reg No</button><button type="button" class="btn alt xs" data-go="-1" aria-label="Move left">◀</button>' +
+  '<button type="button" class="btn alt xs" data-go="1" aria-label="Move right">▶</button><button type="button" class="btn alt xs" data-go="right" title="Go to the last columns (final marks)">Final ⇥</button></div>';
+function bindNav() {
+  const box = document.querySelector('.tw.mk'); if (!box) return;
+  document.querySelectorAll('.mknav [data-go]').forEach(b => b.onclick = () => {
+    const rtl = getComputedStyle(box).direction == 'rtl', g = b.dataset.go, W = box.scrollWidth;
+    if (g == 'left') box.scrollTo({ left: rtl ? -W : 0, behavior: 'smooth' });
+    else if (g == 'right') box.scrollTo({ left: rtl ? 0 : W, behavior: 'smooth' });
+    else box.scrollBy({ left: +g * Math.max(240, box.clientWidth * .6), behavior: 'smooth' });
+  });
+}
+
+/* DETAIN LIST: the admin gives a number (for example 20) and the column to check; ONE formula column "Detain" is created
+   automatically: it shows DETAIN for every student below the number (OK for the others, empty while no marks). Open again to change the number. */
+const DETAIN = 'Detain';
+function detainModal(kind) {
+  const M = MK[kind], ex = M.cols.find(c => c.type == 'formula' && c.name.trim().toLowerCase() == DETAIN.toLowerCase());
+  const cand = M.cols.filter(c => c !== ex), fcs = cand.filter(c => c.type == 'formula');
+  let sel = (fcs.length ? fcs[fcs.length - 1] : cand[cand.length - 1]), th = '';
+  if (ex) { const mm = /\[([^\]]+)\]\s*<\s*(-?\d+\.?\d*)/.exec(ex.f || ''); if (mm) { const c = cand.find(x => x.name == mm[1]); if (c) sel = c; th = mm[2]; } }
+  if (!sel) return toast('Create the marks columns and the final formula column first', 1);
+  modal('<h3>Detain list' + secTxt(kind) + '</h3><p class="sm" style="margin:-4px 0 12px">Type the minimum number. Students <b>below</b> it get <b>DETAIN</b> in a new column called <b>' + DETAIN + '</b>, created automatically.</p>' +
+    '<label class="fld">Check this column<select id="dtc">' + cand.map(c => '<option value="' + c.id + '"' + (c == sel ? ' selected' : '') + '>' + esc(c.name) + (c.type == 'formula' ? ' ƒ' : '') + '</option>').join('') + '</select></label>' +
+    '<label class="fld" style="margin-top:12px">Detain if marks are below<input id="dtn" inputmode="decimal" value="' + esc(th) + '" placeholder="for example 20" style="max-width:180px"></label>' +
+    '<div id="dtp" class="dtp"></div>' +
+    '<div class="row" style="margin:12px 0 0"><button class="btn red" id="dtg">' + (ex ? 'Update detain list' : 'Create detain list') + '</button>' + (ex ? '<button class="btn alt" id="dtx">Remove column</button>' : '') + '<button class="btn alt" onclick="closeModal()">Cancel</button></div>');
+  const calc = () => {                                                              // live preview: who will be detained
+    const c = M.cols.find(x => x.id == $('#dtc').value), t = $('#dtn').value.trim(), box = $('#dtp');
+    if (t === '' || isNaN(t)) { box.innerHTML = '<span class="sm">Type a number to see who will be detained.</span>'; return null; }
+    const hit = M.rows.filter(r => { const x = calcRow(M.cols, r.vals || {})[c.id]; return typeof x == 'number' && !isNaN(x) && x < +t; });
+    box.innerHTML = '<b>' + hit.length + '</b> of ' + M.rows.length + ' student(s) will be detained' + (hit.length ? ':<div class="dtl">' + hit.slice(0, 40).map(r => '<span>' + esc(r.regno) + '</span>').join('') + (hit.length > 40 ? '<span>+' + (hit.length - 40) + ' more</span>' : '') + '</div>' : '.');
+    return { c, t: +t };
+  };
+  $('#dtc').onchange = $('#dtn').oninput = calc; calc();
+  $('#dtg').onclick = e => run(async () => {
+    const r = calc(); if (!r) throw Error('Type the number (for example 20)');
+    if (r.t < 0 || r.t > 1000) throw Error('The number must be between 0 and 1000');
+    const f = '=IF(COUNT([' + r.c.name + '])=0,"",IF([' + r.c.name + ']<' + r.t + ',"DETAIN","OK"))';
+    let cols = M.cols.map(x => ({ ...x }));
+    if (ex) cols.find(x => x.id == ex.id).f = f; else cols.push({ id: cid(), name: DETAIN, type: 'formula', f });
+    await T('marks_cols_save', { sid, kd: kdOf(kind), cols }); closeModal(); toast(ex ? 'Detain list updated' : 'Detain column created'); await marksView(kind);
+  }, $('#dtg'));
+  if ($('#dtx')) $('#dtx').onclick = e => { if (!confirm('Remove the Detain column?')) return; run(async () => {
+    await T('marks_cols_save', { sid, kd: kdOf(kind), cols: M.cols.filter(x => x.id != ex.id) }); closeModal(); toast('Detain column removed'); await marksView(kind); }, e.target); };
 }
