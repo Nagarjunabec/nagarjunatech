@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin>
+  <link rel="stylesheet" href="login.css">
+  <script src="config.js?v=57"></script>
+  <script src="public-info.js"></script>
+  <script>try{var l=document.createElement("link");l.rel="preconnect";l.href=SB_URL;l.crossOrigin="";document.head.appendChild(l)}catch(e){}</script>
+  <title>Login · Nagarjuna Tech Academy</title>
+</head>
+<body>
+<div class="scene">
+  <header class="bar">
+    <div class="bn"><img src="assets/logo.png" width="44" height="44" alt="Nagarjuna Tech Academy logo" decoding="async"><b>Nagarjuna Tech Academy</b></div>
+    <nav class="g" aria-label="Quick links">
+      <a class="tb calc" href="calculator.html" title="R24 and R26 Calculator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/></svg><span>R24 · R26 Calculator</span></a>
+      <a class="tb app" id="apk" href="#" target="_blank" rel="noopener" title="Android app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>App</span></a>
+      <button type="button" class="tb ref" id="rf" aria-label="Refresh the page" title="Refresh"><span id="rfi" style="display:flex"></span></button>
+    </nav>
+  </header>
+
+  <main class="main">
+    <section class="hero">
+      <h1>Your classroom,<br>in <mark>one place</mark>.</h1>
+      <p>Materials, marks, lab programs, notices and assignments of every subject. Sign in with your Reg No.</p>
+      <div class="chips"><span class="c1">Materials</span><span class="c2">Marks</span><span class="c3">Assignments</span><span class="c4">Notices</span></div>
+    </section>
+
+    <div class="split">
+      <section class="card login" id="card">
+        <span class="kick">Sign in</span>
+        <h2 class="ttl">Welcome back</h2>
+        <form id="f" autocomplete="on">
+          <label class="lbl" for="u">Reg No / Username</label>
+          <span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><input id="u" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Reg No / Username"></span>
+          <label class="lbl" for="p">Password</label>
+          <span class="fi pw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><input id="p" type="password" required autocomplete="current-password" placeholder="Password"><button type="button" class="eye" id="eye" aria-label="Show password"></button></span>
+          <div class="row2"><a class="lnk" id="fp" href="#">Forgot password?</a></div>
+          <p class="msg bad" id="em" role="alert" hidden></p>
+          <button class="go" id="go" type="submit">Sign in <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
+        </form>
+        <form id="g" autocomplete="off" hidden>
+          <a class="back" id="bk" href="#">← Back</a>
+          <h2 class="ttl">Reset password</h2>
+          <label class="lbl" for="rg">Reg No</label>
+          <span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><input id="rg" required maxlength="15" autocapitalize="characters" spellcheck="false" placeholder="Reg No"></span>
+          <p class="msg" id="gm" hidden></p>
+          <button class="go" id="gr" type="submit">Reset password</button>
+        </form>
+        <a class="calc-tile" href="calculator.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/></svg><span><b>R24 · R26 Calculator</b><small>Check your internal marks, no login needed</small></span><i>→</i></a>
+      </section>
+
+      <div class="info">
+        <section class="card" aria-labelledby="dh"><div class="ch"><h2 id="dh">Details</h2></div><div class="people" id="people"></div></section>
+      </div>
+    </div>
+  </main>
+  <footer class="pf">© Nagarjuna Tech Academy · Developed By T Nagarjuna and Gaddam Venu</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin></script>
+<script src="app.js?v=57"></script>
+<script>
+if (tok()) location.href = page('dashboard');
+
+/* ---------- Details: photo on the left, name + designation on the right (data: public-info.js) ---------- */
+(function () {
+  const list = (typeof PUBLIC_PEOPLE !== 'undefined' && PUBLIC_PEOPLE) || [];
+  $('#people').innerHTML = list.map(p =>
+    '<article class="pc"><span class="ph"><b aria-hidden="true">' + esc(initials(p.name)) + '</b>' +
+      (p.photo ? '<img src="' + esc(p.photo) + '" alt="' + esc(p.name) + '" width="120" height="120" decoding="async">' : '') + '</span>' +
+    '<div class="pt"><h3>' + esc(p.name) + '</h3><p>' + esc(p.role || '') + '</p></div></article>').join('') ||
+    '<p class="none">No details yet.</p>';
+  document.querySelectorAll('.ph img').forEach(i => i.addEventListener('error', () => i.remove()));    // missing picture -> the initials stay
+})();
+
+
+
+/* ---------- top bar ---------- */
+$('#apk').href = APK_URL;
+$('#rfi').innerHTML = REFRESH_ICO; $('#rf').onclick = e => hardRefresh(e.currentTarget);
+
+/* ---------- show / hide password ---------- */
+const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+  EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+$('#eye').innerHTML = EYE;
+$('#eye').onclick = () => { const s = $('#p').type == 'password'; $('#p').type = s ? 'text' : 'password'; $('#eye').innerHTML = s ? EYE_OFF : EYE; $('#eye').setAttribute('aria-label', s ? 'Hide password' : 'Show password'); };
+
+/* ---------- one login for everybody (student, CR and admin): the database decides who you are ---------- */
+const err = m => { $('#em').hidden = !m; $('#em').textContent = m || ''; };
+const show = id => { $('#f').hidden = id != 'f'; $('#g').hidden = id != 'g'; };
+
+/* ---------- sign in (same database function as before: unified_login) ---------- */
+$('#f').onsubmit = async e => {
+  e.preventDefault(); err(''); const b = $('#go'); b.disabled = true;
+  try {
+    const r = await rpc('unified_login', { u: $('#u').value.trim(), p: $('#p').value });
+    if (!r || r.error) throw new Error((r && r.error) || 'Login failed');
+    if (r.role == 'cr') { rpc('logout', { t: r.token }).catch(() => {}); throw new Error('Separate CR logins are not used any more. Sign in with your Reg No.'); }   // CR = a normal student appointed by the admin
+    localStorage.ng_tok = r.token; localStorage.ng_role = r.role; localStorage.ng_name = r.name; localStorage.ng_sub = r.sub; if (r.photo) localStorage.ng_photo = r.photo; else delete localStorage.ng_photo;
+    location.href = page('dashboard');
+  } catch (x) { err(x.message || String(x)); b.disabled = false; }
+};
+
+/* ---------- forgot password: Reg No only -> the password becomes the Reg No again ---------- */
+$('#fp').onclick = e => { e.preventDefault(); $('#gm').hidden = true; $('#rg').value = $('#u').value.trim().toUpperCase(); show('g'); };
+$('#bk').onclick = e => { e.preventDefault(); show('f'); };
+$('#g').onsubmit = e => {
+  e.preventDefault();
+  run(async () => {
+    const rg = $('#rg').value.trim().toUpperCase();
+    const r = await rpc('forgot_password', { rg });
+    if (!r || r.error) throw new Error((r && r.error) || 'Could not reset the password');
+    $('#gm').hidden = false; $('#gm').textContent = 'Done. Your password is now ' + rg + '.';
+    $('#u').value = rg; $('#p').value = '';
+  }, $('#gr'));
+};
+</script>
+</body>
+</html>
